@@ -1,0 +1,5 @@
+; print(getfilevarnames(f))
+print(getfiledims(f))
+
+pr = f->pr
+print(pr)
