@@ -1,0 +1,16 @@
+; Selecting (and printing) the t (temperature) column
+print(f->t)
+
+; Defining/reading variable t:
+t = f->t
+
+; And checking its units, short name and long name
+; print(t@units)
+; print(t@short_name)
+; print(t@long_name)
+
+; To change all values in the column (say adding 275):
+; t_C = t + 273.15 
+
+; And to overwrite the t column (t -> t_C):
+; f->t = t_C

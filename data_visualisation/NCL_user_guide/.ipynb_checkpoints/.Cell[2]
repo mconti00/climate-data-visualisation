@@ -1,0 +1,11 @@
+; If we wanted to overwrite the file we would have had to put "r+"
+; To write a new file, "w" but this before
+; ncdf   = addfile(fname+".nc","c")      ; create new netCDF file
+; And this to remove an existing file:
+; system ("rm "+fname+".nc")             ; remove any pre-existing file
+
+vnames = getfilevarnames(f)
+print(vnames)
+
+varatts = getvaratts(f)
+print(varatts)

@@ -1,0 +1,3 @@
+; We reaad the file
+f = addfile("/mnt/c/Users/conti/climdata_processing/datasets/NCL_user_guide/rectilinear_grid_3D.nc","r")
+print(f)

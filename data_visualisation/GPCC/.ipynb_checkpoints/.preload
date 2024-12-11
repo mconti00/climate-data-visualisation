@@ -1,0 +1,309 @@
+
+
+undef("executeCell")
+procedure executeCell(isWrap)
+local isWrap
+begin
+  if(isWrap)
+    loadscript(".ipynb_checkpoints/.execute")
+  else
+    loadscript(".ipynb_checkpoints/.block")
+  end if
+end
+undef("oneDtostring")
+function oneDtostring (x[*])
+local nx, newString,inds
+begin
+  nx = dimsizes(x)
+  if(nx .eq. 1) return x end if
+  inds = new(nx,logical)
+  inds = True
+  inds(nx-1) = False
+  newString = where(inds, x+",", x)
+  return ("["+str_concat(newString)+"]")
+end
+
+undef("strify")
+function strify(var[*])
+begin
+  return(tochar(34)+""+var+tochar(34))
+end
+
+undef("jsonfy")
+function jsonfy(var[*]:string)
+local newArray,indEmpty,dim,newArray,j,i,tem
+begin
+  isEmpty = var .eq. ""
+
+  if(any(isEmpty))
+    tem = new(dimsizes(var)-dimsizes(ind(isEmpty)),string)
+    j = 0
+    do i = 0,dimsizes(var)-1
+      if(isEmpty(i)) continue end if
+      tem(j) = var(i)
+      j = j+1
+    end do
+    return("{"+str_join(tem, ",")+"}")
+  else
+    return("{"+str_join(var, ",")+"}")
+  end if
+end
+
+undef("keyValue")
+function keyValue(key[1]:string,value[1])
+begin
+  return (tochar(34)+""+key+tochar(34)+":"+value)
+end
+
+undef("isArray")
+function isArray (var)
+local dim
+begin
+  dim = dimsizes(var)
+  return (dimsizes(dim) .ne. 1 .or. dim .ne. 1)
+end
+
+undef("nd2Json")
+function nd2Json(var)
+local dim,ndim,array,i,j
+begin
+  dim = dimsizes(var)
+  ndim = dimsizes(dim)
+  array = ""
+  if(isstring(var))
+    if(.not. isArray(var)) return strify(var) end if
+    if(ndim .eq. 1)
+      array = oneDtostring(strify(var))
+    elseif(ndim .eq.2)
+      array = "["
+      do i = 0, dim(0)-2
+        array = array+"["
+        do j = 0, dim(1)-2
+          array = array+strify(var(i,j))+","
+        end do
+        array = array+strify(var(i,dim(i)-1))+"],"
+      end do
+      array = array+"["
+      do j = 0, dim(1)-2
+        array = array+strify(var(dim(0)-1,j))+","
+      end do
+      array = array+strify(var(dim(0)-1,dim(1)-1))+"]]"
+    end if
+  else
+    if(.not. isArray(var)) 
+      if(islogical(var))
+        if(var) 
+          return "true" 
+        else
+          return "false"
+        end if
+      end if
+      return(""+var) 
+    end if
+    if(ndim .eq. 1)
+      array = oneDtostring(var)
+    elseif(ndim .eq.2)
+      if(dim(0)*dim(1) .gt. 10000) return "" end if
+      array = "["
+      do i = 0, dim(0)-2
+        array = array+oneDtostring(var(i,:))+","
+      end do
+      array = array+oneDtostring(var(dim(0)-1,:))+"]"
+    end if
+  end if
+  return(array)
+end
+
+undef("att2Json")
+function att2Json(var)
+local atts,natt,i
+begin
+  atts = getvaratts(var)
+  natt = dimsizes(atts)
+  if(natt .eq. 1 .and. ismissing(atts)) return("") end if
+  do i = 0,natt-1
+    atts(i) = strify(atts(i))+":"+nd2Json(var@$atts(i)$)
+  end do
+  return keyValue("attributes",jsonfy(atts))
+end
+
+undef("coord2Json")
+function coord2Json(var)
+local dim,coords,ncoord,coordNames,indCoord,i
+begin
+  dim = dimsizes(var)
+  coords = getvardims(var)
+  indCoord = ind(where(iscoord(var, coords), True, False))
+  return ""
+  if(all(ismissing(indCoord))) return "" end if
+  ncoord = dimsizes(indCoord)
+  coordNames = coords(indCoord)
+  if(ncoord .eq. 1)
+    coordNames = keyValue(coordNames,nd2Json(var&$coordNames$))
+    return keyValue("coordinates","{"+coordNames+"}")
+  end if
+
+  do i = 0, ncoord-1
+    coordNames(i) = strify(coordNames(i))+":"+nd2Json(var&$coordNames(i)$)
+  end do
+  return keyValue("coordinates",jsonfy(coordNames))
+end
+
+undef("fileDim2Json")
+function fileDim2Json(f,dimNames)
+local ncoord,coordNames,coordSizes,i
+begin
+  ncoord = dimsizes(dimNames)
+  coordNames = dimNames
+  coordSizes = getfiledimsizes(f)
+  ; isCoord = isfilevar(f, coordNames)
+  if(ncoord .eq. 1)
+    coordNames = keyValue(coordNames,nd2Json(f->$coordNames$))
+    return keyValue("coordinates","{"+coordNames+"}")
+  end if
+  do i = 0, ncoord-1
+    coordNames(i) = keyValue(coordNames(i),coordSizes(i))
+  end do
+  return keyValue("coordinates",jsonfy(coordNames))
+end
+
+
+undef("fileAtt2Json")
+function fileAtt2Json(f)
+local atts,natt,i,att,attArray
+begin
+  atts = getfileatts(f)
+  natt = dimsizes(atts)
+  if(natt .eq. 1 .and. ismissing(atts)) return("") end if
+  do i = 0,natt-1
+    att = f@$atts(i)$
+    if(isStrSubset(att, str_get_nl()))
+      attArray = str_split(att, str_get_nl())
+      atts(i) = keyValue(atts(i),oneDtostring(strify(attArray)))
+    else
+      atts(i) = strify(atts(i))+":"+nd2Json(f@$atts(i)$)
+    end if
+  end do
+  return keyValue("attributes",jsonfy(atts))
+end
+
+undef("fileVar2Json")
+function fileVar2Json(f)
+local dim,vars,nvar,varText,type,attNames,dimNames,i,atts
+begin
+  vars = getfilevarnames(f)
+  nvar = dimsizes(vars)
+  varText = new(nvar,string)
+  do i = 0,nvar-1 
+    type = keyValue("type",strify(getfilevartypes(f, vars(i))))
+    dim = keyValue("size",oneDtostring(getfilevardimsizes(f, vars(i))))
+    dimNames = keyValue("coordinates",oneDtostring(strify(getfilevardims(f, vars(i)))))
+    attNames := getfilevaratts(f, vars(i))
+    if(.not. all(ismissing(attNames)))
+      do j = 0,dimsizes(attNames)-1
+        tem := f->$vars(i)$@$attNames(j)$
+        if(isstring(tem))
+          attNames(j) = keyValue(attNames(j),oneDtostring(strify(tem)))
+        else
+          attNames(j) = keyValue(attNames(j),oneDtostring(tem))
+        end if
+      end do
+      atts = keyValue("attributes",jsonfy(attNames))
+    else
+      atts = ""
+    end if
+    varText(i) = keyValue(vars(i),jsonfy((/type,dim,dimNames,atts/)))
+  end do
+  return jsonfy(varText)
+end
+
+undef("superPrint")
+procedure superPrint(var)
+local type,size,value,atts,coords,dim,ndim,json,dimName,dimNames,vars,dimType,tem,variable,meanVal,minVal,maxVal
+begin
+  if(isfile(var))
+    dimNames = getfiledims(var) 
+    dim = getfiledimsizes(var)
+    vars = getfilevarnames(var)
+    dimType = keyValue("dim",strify("file"))
+    type = keyValue("type",strify("file"))
+    variable = keyValue("variable",fileVar2Json(var))
+    atts = fileAtt2Json(var)
+    coords = fileDim2Json(var,dimNames)
+    json = jsonfy((/type,coords,variable,atts,dimType/))
+    write_table(".ipynb_checkpoints/.json", "a", [/json/], "%s")
+    write_table(".ipynb_checkpoints/.json", "a", [/"----------"/], "%s")
+    return
+  end if
+  dim = dimsizes(var)
+  ndim = dimsizes(dim)
+  meanVal = ""
+  minVal = ""
+  maxVal = ""
+  dimName = ""
+  value = ""
+  if(ndim .eq. 1)
+    if(dim .eq. 1)
+      dimType = keyValue("dim",strify("0d"))
+    else
+      dimType = keyValue("dim",strify("1d"))
+      dimName = keyValue("dimName",strify(getvardims(var)))
+    end if
+    tem = nd2Json(var)
+    if(tem .ne. "")
+      value = keyValue("value",tem)
+    end if
+  elseif(ndim .eq. 2)
+    dimType = keyValue("dim",strify("2d"))
+    tem = nd2Json(var)
+    if(tem .ne. "")
+      value = keyValue("value",tem)
+    end if
+    dimName = keyValue("dimName",nd2Json(getvardims(var)))
+  else
+    dimType = keyValue("dim",strify("nd"))
+    value = ""
+    dimName = keyValue("dimName",nd2Json(getvardims(var)))
+  end if
+  type = keyValue("type",strify(typeof(var)))
+  size = keyValue("size",nd2Json(dimsizes(var)))
+  coords = str_concat(coord2Json(var))
+  atts = att2Json(var)
+  if(isstring(var) .or. islogical(var))
+    json = jsonfy((/type,size,dimName,coords,atts,value,dimType/))
+  else
+    if(ndim .eq. 1 .or. ndim .eq. 2)
+      maxVal = keyValue("max",max(var))
+      minVal = keyValue("min",min(var))
+      meanVal = keyValue("avg",avg(var))
+    end if
+    json = jsonfy((/type,size,dimName,minVal,maxVal,meanVal,coords,atts,value,dimType/))
+  end if
+  write_table(".ipynb_checkpoints/.json", "a", [/json/], "%s")
+  write_table(".ipynb_checkpoints/.json", "a", [/"----------"/], "%s")
+end
+undef("show")
+procedure show(fileName[1])
+local type
+begin
+  if(typeof(fileName) .eq. "string")then
+    print("showImage: "+fileName)
+  elseif(NhlIsWorkstation(fileName))then
+    if(isatt(fileName, "path"))
+      print("showImage: "+fileName@path)
+    end if
+  end if
+end
+undef("trim")
+procedure trim(fileName[1])
+local type
+begin
+  if(typeof(fileName) .eq. "string")then
+    system("convert "+fileName+".png -trim +repage -bordercolor white -border 1%x1%x1%x1% "+fileName+".png")
+  elseif(NhlIsWorkstation(fileName))then
+    if(isatt(fileName, "path"))
+      system("convert "+fileName@path+".png -trim +repage -bordercolor white -border 1%x1%x1%x1% "+fileName@path+".png")
+    end if
+  end if
+end
+print("kernel initialized")

@@ -1,0 +1,5 @@
+dir = "/mnt/c/Users/conti/climdata_processing/datasets/GPCC/"
+sample_file_path = "GPCC_total_precipitation_mon_0.5x0.5_global_2000_v2020.0.nc"
+
+f = addfile(dir+sample_file_path, "r")
+; print(f)
